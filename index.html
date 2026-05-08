@@ -1,0 +1,556 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>День Семьи — Викторина | МИТСО</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --rose:   #E8637A; --rose-d: #C4475E;
+    --blush:  #F9C6C9; --cream:  #FFF8F0;
+    --gold:   #E8A045; --gold-l: #FAD89A;
+    --teal:   #4AACAA; --teal-d: #2E8A88;
+    --lilac:  #C49BD8; --deep:   #3B1F2B;
+    --text:   #3B1F2B; --muted:  #7A5060;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: 'Nunito', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* ── CANVAS LAYERS ── */
+  #bgCanvas   { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  #fxCanvas   { position: fixed; inset: 0; z-index: 150; pointer-events: none; }
+
+  /* ── BG DECORATIONS ── */
+  .bg-deco {
+    position: fixed; inset: 0; z-index: 1; overflow: hidden;
+    background: linear-gradient(160deg,#FFF0F3 0%,#FFF8F0 40%,#F0FAF9 100%);
+    pointer-events: none;
+  }
+  .bokeh {
+    position: absolute; border-radius: 50%;
+    filter: blur(60px);
+    animation: pulse 8s ease-in-out infinite alternate;
+  }
+  @keyframes pulse {
+    from { transform: scale(1);    opacity: .18; }
+    to   { transform: scale(1.25); opacity: .32; }
+  }
+  .petal {
+    position: absolute; border-radius: 50% 10% 50% 10%; opacity: 0;
+    animation: floatPetal linear infinite;
+  }
+  @keyframes floatPetal {
+    0%   { transform: translateY(110vh) rotate(0deg);   opacity: 0; }
+    5%   { opacity: .55; }
+    90%  { opacity: .45; }
+    100% { transform: translateY(-12vh) rotate(720deg); opacity: 0; }
+  }
+  .heart-float {
+    position: absolute; font-size: 22px; opacity: 0;
+    animation: heartRise linear infinite;
+    user-select: none; pointer-events: none;
+  }
+  @keyframes heartRise {
+    0%   { transform: translateY(105vh) scale(.6) rotate(-10deg); opacity: 0; }
+    8%   { opacity: .45; }
+    92%  { opacity: .35; }
+    100% { transform: translateY(-8vh) scale(1.1) rotate(15deg); opacity: 0; }
+  }
+
+  /* ── LAYOUT ── */
+  #app {
+    position: relative; z-index: 10;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+
+  /* ── START SCREEN ── */
+  .start-screen {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity 0.6s ease, visibility 0.6s;
+  }
+  .start-screen.hidden { opacity: 0; visibility: hidden; }
+  .start-content {
+    text-align: center; max-width: 500px; padding: 40px;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 30px; border: 1.5px solid rgba(232, 99, 122, 0.2);
+    box-shadow: 0 15px 50px rgba(59, 31, 43, 0.1);
+    position: relative; z-index: 101;
+  }
+  .start-icon { font-size: 64px; margin-bottom: 20px; }
+  .start-title { font-family: 'Playfair Display', serif; margin-bottom: 15px; color: var(--deep); }
+  .start-desc { margin-bottom: 30px; color: var(--muted); line-height: 1.6; }
+  .btn-start {
+    background: linear-gradient(135deg, var(--teal), var(--teal-d));
+    color: #fff; border: none; border-radius: 50px;
+    padding: 16px 48px; font-size: 18px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 8px 25px rgba(74,172,170,0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .btn-start:hover { transform: translateY(-3px); box-shadow: 0 12px 35px rgba(74,172,170,0.4); }
+
+  /* ── HEADER ── */
+  .site-header {
+    text-align: center; padding: 40px 20px 20px;
+    animation: fadeDown .9s ease both;
+  }
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-30px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .university-name {
+    font-size: 12px; font-weight: 700; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+  }
+  .quiz-headline {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px,6vw,56px); font-weight: 900;
+    line-height: 1.1; color: var(--deep);
+    display: inline-block; position: relative;
+  }
+  .quiz-headline span {
+    color: var(--rose); display: inline-block;
+    animation: shimmer 3s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    0%,100% { color: var(--rose); }
+    50%     { color: var(--rose-d); }
+  }
+  .quiz-headline::after {
+    content: ''; display: block; height: 4px; width: 60%;
+    margin: 10px auto 0; border-radius: 2px;
+    background: linear-gradient(90deg, var(--rose), var(--gold), var(--teal));
+    animation: barGrow 1.2s ease both .6s; transform-origin: center;
+  }
+  @keyframes barGrow {
+    from { transform: scaleX(0); opacity: 0; }
+    to   { transform: scaleX(1); opacity: 1; }
+  }
+  .sub-tagline {
+    margin-top: 12px; font-size: 15px; color: var(--muted);
+    animation: fadeUp 1s ease both .4s;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .hearts-divider {
+    text-align: center; font-size: 18px; margin: 4px 0 0;
+    opacity: .5; letter-spacing: 6px;
+    animation: fadeUp 1.2s ease both .9s;
+  }
+
+  /* ── PROGRESS ── */
+  .progress-wrap {
+    max-width: 680px; margin: 18px auto 0; padding: 0 24px;
+    animation: fadeUp 1s ease both .7s;
+  }
+  .progress-track {
+    height: 8px; background: rgba(232,99,122,.15);
+    border-radius: 4px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--rose), var(--gold));
+    transition: width .5s cubic-bezier(.4,0,.2,1);
+    box-shadow: 0 0 8px rgba(232,99,122,.5);
+  }
+  .progress-labels {
+    display: flex; justify-content: space-between;
+    margin-top: 6px; font-size: 12px; color: var(--muted);
+  }
+  #qLabel { margin-right: 15px; } /* Исправление пробела */
+
+  /* ── CARD ── */
+  .card-stage {
+    flex: 1; max-width: 720px; width: 100%;
+    margin: 24px auto; padding: 0 20px 40px;
+    position: relative; min-height: 420px;
+  }
+  .q-card {
+    background: rgba(255,255,255,.88);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(232,99,122,.18);
+    border-radius: 28px; padding: 36px 36px 28px;
+    box-shadow: 0 8px 40px rgba(59,31,43,.09), 0 1px 0 rgba(255,255,255,.8) inset;
+    position: absolute; inset: 0 0 auto 0;
+    opacity: 0; transform: translateX(80px) scale(.97);
+    transition: opacity .42s ease, transform .42s cubic-bezier(.4,0,.2,1);
+    pointer-events: none;
+  }
+  .q-card.active  { opacity: 1; transform: translateX(0) scale(1); pointer-events: all; position: relative; }
+  .q-card.exit    { opacity: 0; transform: translateX(-80px) scale(.97); position: absolute; }
+  .q-card.shake { animation: shake .45s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    15%  { transform: translateX(-10px) rotate(-.5deg); }
+    30%  { transform: translateX(10px)  rotate(.5deg); }
+    45%  { transform: translateX(-8px); }
+    60%  { transform: translateX(8px); }
+    75%  { transform: translateX(-4px); }
+    90%  { transform: translateX(4px); }
+  }
+
+  .q-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .q-chip {
+    font-size: 11px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, var(--rose), var(--gold));
+    color: #fff; border-radius: 20px; padding: 4px 14px;
+  }
+  .q-score {
+    font-size: 13px; font-weight: 700; color: var(--teal-d);
+    background: rgba(74,172,170,.12); border-radius: 20px; padding: 4px 14px;
+  }
+  .q-score.bump { animation: scoreBump .35s cubic-bezier(.4,0,.2,1); }
+  @keyframes scoreBump {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.35); background: rgba(74,172,170,.3); }
+    100% { transform: scale(1); }
+  }
+
+  .q-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(18px,3vw,24px); font-weight: 700;
+    line-height: 1.45; color: var(--deep); margin-bottom: 28px;
+  }
+  .q-text .char {
+    display: inline-block; opacity: 0;
+    animation: charIn .04s ease forwards;
+  }
+  @keyframes charIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .options-grid { grid-template-columns: 1fr; } }
+
+  .opt-btn {
+    background: rgba(255,255,255,.7);
+    border: 1.5px solid rgba(232,99,122,.22);
+    border-radius: 16px; padding: 14px 18px;
+    font-family: 'Nunito', sans-serif; font-size: 14px; font-weight: 600;
+    color: var(--deep); cursor: pointer; text-align: left; line-height: 1.4;
+    transition: background .18s, border-color .18s, transform .14s, box-shadow .18s;
+    position: relative; overflow: hidden;
+    opacity: 0; transform: translateY(18px);
+    animation: optIn .35s ease forwards;
+  }
+  @keyframes optIn { to { opacity: 1; transform: translateY(0); } }
+  .opt-btn:hover:not(:disabled) {
+    border-color: var(--rose); transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(232,99,122,.18);
+    background: rgba(249,198,201,.18);
+  }
+  .opt-btn:active:not(:disabled) { transform: scale(.98); }
+  .opt-btn.correct    { background: rgba(74,172,170,.15); border-color: var(--teal); color: var(--teal-d); }
+  .opt-btn.wrong      { background: rgba(232,99,122,.12); border-color: var(--rose); color: var(--rose-d); }
+  .opt-btn.show-correct { background: rgba(74,172,170,.15); border-color: var(--teal); color: var(--teal-d); }
+  .opt-letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--blush), var(--gold-l));
+    font-size: 11px; font-weight: 700; color: var(--rose-d); margin-right: 8px;
+  }
+  .opt-btn.correct .opt-letter, .opt-btn.show-correct .opt-letter { background: var(--teal); color: #fff; }
+  .opt-btn.wrong .opt-letter { background: var(--rose); color: #fff; }
+  .opt-inner { display: flex; align-items: flex-start; }
+
+  .ripple-circle {
+    position: absolute; border-radius: 50%;
+    background: rgba(232,99,122,.28); transform: scale(0);
+    animation: rippleGo .55s ease-out forwards; pointer-events: none;
+  }
+  @keyframes rippleGo { to { transform: scale(4); opacity: 0; } }
+
+  .feedback { margin-top: 20px; font-size: 15px; font-weight: 700; min-height: 22px; text-align: center; }
+  .feedback.ok  { color: var(--teal-d); }
+  .feedback.bad { color: var(--rose-d); }
+  .feedback .fc { display: inline-block; opacity: 0; animation: fcIn .03s ease forwards; }
+  @keyframes fcIn { to { opacity: 1; transform: none; } }
+
+  .nav-row { display: flex; justify-content: center; margin-top: 24px; }
+  .btn-next {
+    background: linear-gradient(135deg, var(--rose), var(--rose-d));
+    color: #fff; border: none; border-radius: 50px;
+    padding: 13px 36px; font-family: 'Nunito', sans-serif;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 24px rgba(232,99,122,.38);
+    transition: transform .15s, box-shadow .15s, opacity .2s;
+  }
+  .btn-next:disabled { opacity: .4; cursor: default; box-shadow: none; }
+
+  .end-screen {
+    display: none; flex-direction: column; align-items: center;
+    text-align: center; padding: 40px 24px;
+    animation: popIn .6s cubic-bezier(.4,0,.2,1) both;
+  }
+  .end-screen.show { display: flex; }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.88) translateY(24px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .end-icon { font-size: 72px; margin-bottom: 12px; animation: bounce 1.2s ease infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+  .end-result {
+    font-family: 'Playfair Display', serif; font-size: 72px; font-weight: 900; line-height: 1;
+    background: linear-gradient(135deg, var(--rose), var(--gold));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .end-total  { font-size: 15px; color: var(--muted); margin-bottom: 14px; font-weight: 600; }
+  .end-msg    { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--deep); margin-bottom: 28px; }
+  .star-row   { display: flex; gap: 6px; justify-content: center; margin-bottom: 16px; }
+  .star-row span { font-size: 28px; animation: starPop .4s ease both; display: inline-block; }
+  @keyframes starPop { from { opacity: 0; transform: scale(0) rotate(-30deg); } to { opacity: 1; transform: scale(1) rotate(0deg); } }
+  .btn-restart {
+    background: linear-gradient(135deg, var(--teal), var(--teal-d));
+    color: #fff; border: none; border-radius: 50px;
+    padding: 14px 40px; font-family: 'Nunito', sans-serif;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 24px rgba(74,172,170,.35);
+  }
+
+  .score-pop {
+    position: fixed; font-family: 'Playfair Display', serif;
+    font-size: 28px; font-weight: 900; color: var(--teal);
+    pointer-events: none; z-index: 200;
+    animation: scorePop .9s ease forwards;
+    text-shadow: 0 2px 12px rgba(74,172,170,.4);
+  }
+  @keyframes scorePop {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    60%  { opacity: 1; transform: translateY(-60px) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-100px) scale(.9); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="fxCanvas"></canvas>
+<div class="bg-deco" id="bgDeco"></div>
+
+<div id="app">
+  <div class="start-screen" id="startScreen">
+    <div class="start-content">
+      <div class="start-icon"><img src="images.png"></div>
+      <h2 class="start-title">Семейный квест: МИТСО</h2>
+      <p class="start-desc">Добро пожаловать! Проверьте свои знания о традициях и значении Международного дня семьи в интерактивном формате.</p>
+      <button class="btn-start" onclick="startQuiz()">Начать квест ✨</button>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="university-name">🔷 Международный Университет "МИТСО" 🔷</div>
+    <h1 class="quiz-headline">День <span>Семьи</span></h1>
+    <div class="hearts-divider">♡ ♡ ♡</div>
+    <p class="sub-tagline">Проверьте свои знания о Международном Дне Семьи</p>
+  </header>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:5%"></div>
+    </div>
+    <div class="progress-labels">
+      <span id="qLabel">Вопрос 1 из 20 </span>
+      <span id="scoreLabel">Очки: 0</span>
+    </div>
+  </div>
+
+  <div class="card-stage" id="cardStage"></div>
+
+  <div class="end-screen" id="endScreen">
+    <div class="end-icon">🎉</div>
+    <div class="end-result" id="endScore">0/20</div>
+    <div class="end-total">правильных ответов</div>
+    <div class="star-row" id="starRow"></div>
+    <div class="end-msg" id="endMsg"></div>
+    <button class="btn-restart" onclick="restartQuiz()">🔄 Пройти снова</button>
+  </div>
+</div>
+
+<script>
+/* ── BACKGROUND CANVAS ── */
+(function initBgCanvas() {
+  const canvas = document.getElementById('bgCanvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H, particles = [];
+  const COLORS = ['#F9C6C9','#FAD89A','#C49BD8','#B2E8E6','#F7D9E3','#E8637A'];
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  function mkParticle() {
+    return { x: Math.random()*W, y: Math.random()*H, r: 1.5+Math.random()*3.5, color: COLORS[Math.floor(Math.random()*COLORS.length)], alpha: 0.15+Math.random()*0.35, vx: (Math.random()-.5)*.35, vy: -(0.2+Math.random()*.5), life: 0, maxLife: 180+Math.random()*240 };
+  }
+  function initParticles() { particles = []; for (let i=0; i<90; i++) { const p = mkParticle(); p.life = Math.random()*p.maxLife; particles.push(p); } }
+  function tick() {
+    ctx.clearRect(0,0,W,H);
+    for (let i=0; i<particles.length; i++) {
+      const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life++;
+      const progress = p.life/p.maxLife; const a = progress < .15 ? (progress/.15)*p.alpha : progress > .85 ? ((1-progress)/.15)*p.alpha : p.alpha;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fillStyle = p.color; ctx.globalAlpha = a; ctx.fill();
+      if (p.life >= p.maxLife) particles[i] = mkParticle();
+    }
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize', () => { resize(); initParticles(); });
+  resize(); initParticles(); tick();
+})();
+
+/* ── FX CANVAS ── */
+const fxCanvas = document.getElementById('fxCanvas');
+const fxCtx    = fxCanvas.getContext('2d');
+let fxW, fxH; const fxParticles = [];
+function resizeFx() { fxW = fxCanvas.width = window.innerWidth; fxH = fxCanvas.height = window.innerHeight; }
+resizeFx(); window.addEventListener('resize', resizeFx);
+
+function confettiBurst(x, y, count = 38) {
+  const SHAPES = ['rect','circle','triangle'];
+  const COLS   = ['#E8637A','#E8A045','#4AACAA','#C49BD8','#FAD89A','#63C5DA','#F9C6C9'];
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + (Math.random() - .5) * .8;
+    const speed = 4 + Math.random() * 7;
+    fxParticles.push({ type: 'confetti', x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed-3, color: COLS[Math.floor(Math.random()*COLS.length)], shape: SHAPES[Math.floor(Math.random()*SHAPES.length)], size: 5+Math.random()*8, rotation: Math.random()*Math.PI*2, rotSpeed: (Math.random()-.5)*.2, gravity: .22, alpha: 1, decay: .016+Math.random()*.012 });
+  }
+}
+
+function launchFirework(x, y) {
+  const COLS = ['#E8637A','#FAD89A','#4AACAA','#C49BD8','#FFF8F0','#E8A045'];
+  const col  = COLS[Math.floor(Math.random()*COLS.length)];
+  for (let i = 0; i < 55; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 6;
+    fxParticles.push({ type: 'firework', x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, color: col, size: 2+Math.random()*3, alpha: 1, decay: .018+Math.random()*.01, gravity: .06 });
+  }
+}
+
+function heartBurst(el) {
+  const rect = el.getBoundingClientRect(); const cx = rect.left + rect.width/2; const cy = rect.top + rect.height/2;
+  const CHARS = ['♥','♡','💕','❤'];
+  for (let i = 0; i < 10; i++) {
+    const angle = -Math.PI / 2 + (Math.random() - .5) * Math.PI;
+    const speed = 2.5 + Math.random() * 4;
+    fxParticles.push({ type: 'heart', x: cx, y: cy, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, char: CHARS[Math.floor(Math.random()*CHARS.length)], color: ['#E8637A','#C49BD8','#E8A045'][Math.floor(Math.random()*3)], size: 14+Math.random()*16, alpha: 1, decay: .022, gravity: .08 });
+  }
+}
+
+(function fxLoop() {
+  fxCtx.clearRect(0, 0, fxW, fxH);
+  for (let i = fxParticles.length - 1; i >= 0; i--) {
+    const p = fxParticles[i]; p.x += p.vx; p.y += p.vy; p.vy += p.gravity || 0; p.alpha = Math.max(0, p.alpha - p.decay);
+    fxCtx.save(); fxCtx.globalAlpha = p.alpha; fxCtx.translate(p.x, p.y);
+    if (p.type === 'confetti') { fxCtx.rotate(p.rotation); fxCtx.fillStyle = p.color; if (p.shape === 'rect') fxCtx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2); else if (p.shape === 'circle') { fxCtx.beginPath(); fxCtx.arc(0,0,p.size/2,0,Math.PI*2); fxCtx.fill(); } else { fxCtx.beginPath(); fxCtx.moveTo(0, -p.size/2); fxCtx.lineTo(p.size/2, p.size/2); fxCtx.lineTo(-p.size/2, p.size/2); fxCtx.closePath(); fxCtx.fill(); } }
+    else if (p.type === 'firework') { fxCtx.beginPath(); fxCtx.arc(0,0,p.size,0,Math.PI*2); fxCtx.fillStyle = p.color; fxCtx.fill(); }
+    else if (p.type === 'heart') { fxCtx.font = `${p.size}px serif`; fxCtx.fillStyle = p.color; fxCtx.textAlign = 'center'; fxCtx.fillText(p.char, 0, 0); }
+    fxCtx.restore(); if (p.alpha <= 0) fxParticles.splice(i, 1);
+  }
+  requestAnimationFrame(fxLoop);
+})();
+
+/* ── DOM BG DECO ── */
+(function buildDomBg() {
+  const deco = document.getElementById('bgDeco');
+  const bokehData = [{left:'8%',top:'12%',w:'340px',bg:'rgba(249,198,201,.55)'},{left:'72%',top:'5%',w:'260px',bg:'rgba(196,155,216,.4)'},{left:'50%',top:'55%',w:'400px',bg:'rgba(250,216,154,.35)'},{left:'5%',top:'70%',w:'280px',bg:'rgba(74,172,170,.28)'},{left:'80%',top:'65%',w:'300px',bg:'rgba(232,99,122,.22)'}];
+  bokehData.forEach((b,i) => { const d = document.createElement('div'); d.className = 'bokeh'; d.style.cssText = `left:${b.left};top:${b.top};width:${b.w};height:${b.w};background:${b.bg};animation-delay:${i*1.4}s;`; deco.appendChild(d); });
+  const petalCols = ['#F9C6C9','#FADADD','#FAD89A','#C8E6C9','#D1C4E9','#E8637A'];
+  for (let i=0; i<26; i++) { const p = document.createElement('div'); p.className = 'petal'; const s = 8+Math.random()*16; p.style.cssText = `left:${Math.random()*100}%;width:${s}px;height:${s*1.4}px;background:${petalCols[Math.floor(Math.random()*petalCols.length)]};animation-duration:${12+Math.random()*14}s;animation-delay:${Math.random()*16}s;`; deco.appendChild(p); }
+})();
+
+/* ── QUIZ LOGIC ── */
+const questions = [
+  { q:"Когда отмечается Международный день семьи?", opts:["1 мая","15 мая","1 июня","10 апреля"], a:1 },
+  { q:"Какая организация провозгласила Международный день семьи?", opts:["ВОЗ","ЮНЕСКО","Генеральная Ассамблея ООН","ЮНИСЕФ"], a:2 },
+  { q:"В каком году Международный день семьи был отпразднован впервые официально?", opts:["1990","1994","1998","2000"], a:1 },
+  { q:"Какова главная цель Дня семьи?", opts:["Развитие мировой торговли","Повышение осведомлённости о важности семьи","Прославление национальной истории","Чествование учителей"], a:1 },
+  { q:"В каком году ООН приняла резолюцию об учреждении Дня семьи?", opts:["1989","1993","1995","2001"], a:1 },
+  { q:"С каким понятием День семьи связан теснее всего?", opts:["Экономическое развитие","Социальная сплочённость и единство","Охрана окружающей среды","Политические реформы"], a:1 },
+  { q:"Что такое «нуклеарная семья»?", opts:["Расширенная семья с дальними родственниками","Родители и их дети","Только бабушки и дедушки","Бездетная супружеская пара"], a:1 },
+  { q:"Расширенная семья, как правило, включает:", opts:["Только родителей и детей","Бабушек, дедушек, тётей, дядей, двоюродных братьев и сестёр","Исключительно приёмных родителей","Только сводные семьи"], a:1 },
+  { q:"Как называется семья, в которой один родитель воспитывает детей?", opts:["Совместная семья","Нуклеарная семья","Неполная семья","Смешанная семья"], a:2 },
+  { q:"«Смешанная семья» образуется, когда:", opts:["Рождаются близнецы","Две семьи объединяются после повторного брака","Двоюродные родственники живут вместе","Бабушки и дедушки переезжают к семье"], a:1 },
+  { q:"Какой институт принято называть «базовой ячейкой общества»?", opts:["Школа","Государство","Семья","Церковь"], a:2 },
+  { q:"Какова ключевая функция семьи в обществе?", opts:["Налогообложение","Социализация детей","Законодательная власть","Военная оборона"], a:1 },
+  { q:"Что обычно подразумевают под понятием «семейные ценности»?", opts:["Финансовые активы семьи","Нравственные принципы, передаваемые из поколения в поколение","Численность членов семьи","Социальный статус семьи"], a:1 },
+  { q:"Как чаще всего отмечают День семьи?", opts:["Политическими митингами","Спортивными турнирами","Совместным времяпрепровождением в кругу семьи","Научными соревнованиями"], a:2 },
+  { q:"Какая культурная традиция объединяет семьи за общим столом?", opts:["Карнавал","Семейный праздничный ужин","Индивидуальное голодание","Путешествия в одиночку"], a:1 },
+  { q:"Фраза «Семья — это там, где начинается жизнь и никогда не заканчивается любовь» выражает:", opts:["Юридическое обязательство","Эмоциональную и безусловную связь","Экономическую необходимость","Общественный договор"], a:1 },
+  { q:"«Здоровая семейная среда» в психологии описывается как:", opts:["Строгая и иерахическая","Поддерживающая, открытая к общению и заботливая","Конкурентная и независимая","Изолированная от общества"], a:1 },
+  { q:"Какой символ чаще всего ассоциируется с празднованием Дня семьи?", opts:["Звезда","Сердце или соединённые фигуры людей","Корона","Факел"], a:1 },
+  { q:"Семейные воссоединения чаще всего проводятся:", opts:["В будние дни","В праздники и по особым случаям","На рабочих конференциях","Во время зимних бурь"], a:1 },
+  { q:"Какая тема обычно акцентируется в День семьи в учебных заведениях?", opts:["Только академические достижения","Соревнование учеников и преподавателей","Семейные узы, единство и благодарность","Национальная политика"], a:2 }
+];
+
+let current = 0, score = 0, answered = false, activeCard = null;
+
+function animateText(el, text) {
+  el.innerHTML = ''; [...text].forEach((ch, i) => { const s = document.createElement('span'); s.className = 'char'; s.textContent = ch === ' ' ? '\u00a0' : ch; s.style.animationDelay = (i * 28) + 'ms'; el.appendChild(s); });
+}
+
+function startQuiz() {
+  const startScreen = document.getElementById('startScreen');
+  const btn = document.querySelector('.btn-start');
+  const rect = btn.getBoundingClientRect();
+  confettiBurst(rect.left + rect.width/2, rect.top + rect.height/2, 50);
+  startScreen.classList.add('hidden');
+  showCard(0);
+}
+
+function showCard(index) {
+  const stage = document.getElementById('cardStage');
+  if (activeCard) { activeCard.classList.remove('active'); activeCard.classList.add('exit'); const old = activeCard; setTimeout(() => old.remove(), 450); }
+  
+  const item = questions[index];
+  const card = document.createElement('div');
+  card.className = 'q-card';
+  card.innerHTML = `
+    <div class="q-meta"><div class="q-chip">Вопрос ${index+1} / 20</div><div class="q-score" id="cs-${index}">Очки: ${score}</div></div>
+    <div class="q-text" id="qt-${index}"></div>
+    <div class="options-grid">${item.opts.map((opt, oi) => `<button class="opt-btn" onclick="choose(event,${index},${oi})"><div class="opt-inner"><span class="opt-letter">${['А','Б','В','Г'][oi]}</span><span>${opt}</span></div></button>`).join('')}</div>
+    <div class="feedback" id="fb-${index}"></div>
+    <div class="nav-row"><button class="btn-next" id="nxt-${index}" onclick="nextSlide()" disabled>${index < questions.length-1 ? 'Следующий вопрос →' : 'Завершить викторину ✓'}</button></div>
+  `;
+  stage.appendChild(card);
+  setTimeout(() => { card.classList.add('active'); animateText(document.getElementById('qt-'+index), item.q); }, 50);
+  activeCard = card;
+  
+  // ИСПРАВЛЕНИЕ: Добавлен пробел в конце строки
+  document.getElementById('qLabel').textContent = `Вопрос ${index+1} из 20 `;
+  document.getElementById('progressFill').style.width = ((index+1)/20*100) + '%';
+}
+
+function choose(e, qi, oi) {
+  if (answered) return; answered = true;
+  const item = questions[qi], btn = e.currentTarget, fb = document.getElementById('fb-'+qi);
+  if (oi === item.a) {
+    btn.classList.add('correct'); score++;
+    document.getElementById('scoreLabel').textContent = `Очки: ${score}`;
+    const r = btn.getBoundingClientRect(); confettiBurst(r.left+r.width/2, r.top+r.height/2, 40); heartBurst(btn);
+  } else {
+    btn.classList.add('wrong');
+  }
+  document.getElementById('nxt-'+qi).disabled = false;
+}
+
+function nextSlide() { if (current >= questions.length-1) { showEnd(); return; } current++; answered = false; showCard(current); }
+
+function showEnd() {
+  if (activeCard) activeCard.remove();
+  document.getElementById('progressWrap').style.display = 'none';
+  document.getElementById('endScore').textContent = `${score}/20`;
+  document.getElementById('endScreen').classList.add('show');
+  for (let i=0; i<3; i++) setTimeout(() => launchFirework(Math.random()*window.innerWidth, Math.random()*window.innerHeight*0.5), i*500);
+}
+
+function restartQuiz() { location.reload(); }
+
+</script>
+</body>
+</html>
